@@ -1,0 +1,1479 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import {
+  Wallet,
+  Building2,
+  TrendingUp,
+  TrendingDown,
+  Landmark,
+  Plus,
+  Trash2,
+  PiggyBank,
+  Package,
+} from "lucide-react";
+
+export default function LifeDashboardMVP() {
+  const STORAGE_KEY = "life-dashboard-mvp-v3";
+  const DEFAULT_MONTH = "2026-03";
+
+  const createDefaultData = () => ({
+    otherAssets: [
+      {
+        id: 1,
+        name: "기타 자산 1",
+        totalAmount: 0,
+      },
+    ],
+    deposits: [
+      {
+        id: 1,
+        name: "예금 1",
+        principal: 0,
+        interestRate: 0,
+        interestAmount: 0,
+        totalAmount: 0,
+      },
+    ],
+    stocks: [
+      {
+        id: 1,
+        name: "SCHD",
+        quantity: 0,
+        avgPrice: 0,
+        currentPrice: 0,
+        monthlyDividend: 0,
+      },
+      {
+        id: 2,
+        name: "국내주식",
+        quantity: 0,
+        avgPrice: 0,
+        currentPrice: 0,
+        monthlyDividend: 0,
+      },
+    ],
+    salary: 0,
+    spouseSalary: 0,
+    dividendIncome: 0,
+    livingCost: 0,
+    otherCost: 0,
+    personalLoans: [
+      {
+        id: 1,
+        name: "신용대출 1",
+        balance: 0,
+        monthlyInterest: 0,
+      },
+    ],
+    properties: [
+      {
+        id: 1,
+        name: "대전 서구 아파트",
+        type: "전세",
+        purchasePrice: 0,
+        currentPrice: 0,
+        deposit: 250000000,
+        monthlyRent: 0,
+        loanBalance: 120000000,
+        monthlyInterest: 420000,
+        maintenanceCost: 50000,
+      },
+      {
+        id: 2,
+        name: "인천 부평구 아파트",
+        type: "전세",
+        purchasePrice: 0,
+        currentPrice: 0,
+        deposit: 180000000,
+        monthlyRent: 0,
+        loanBalance: 90000000,
+        monthlyInterest: 310000,
+        maintenanceCost: 40000,
+      },
+      {
+        id: 3,
+        name: "대전 유성구 아파트",
+        type: "월세",
+        purchasePrice: 0,
+        currentPrice: 0,
+        deposit: 20000000,
+        monthlyRent: 850000,
+        loanBalance: 140000000,
+        monthlyInterest: 510000,
+        maintenanceCost: 60000,
+      },
+      {
+        id: 4,
+        name: "인천 연수구 분양권",
+        type: "보유",
+        purchasePrice: 0,
+        currentPrice: 0,
+        deposit: 0,
+        monthlyRent: 0,
+        loanBalance: 0,
+        monthlyInterest: 0,
+        maintenanceCost: 0,
+      },
+    ],
+  });
+
+  const loadInitialState = () => {
+    const fallback = {
+      selectedMonth: DEFAULT_MONTH,
+      monthDataMap: {
+        [DEFAULT_MONTH]: createDefaultData(),
+      },
+    };
+
+    if (typeof window === "undefined") return fallback;
+
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (!saved) return fallback;
+
+      const parsed = JSON.parse(saved);
+      const rawMap =
+        parsed.monthDataMap && Object.keys(parsed.monthDataMap).length > 0
+          ? parsed.monthDataMap
+          : fallback.monthDataMap;
+
+      const normalizedMap = Object.fromEntries(
+        Object.entries(rawMap).map(([monthKey, monthValue]) => [
+          monthKey,
+          {
+            ...createDefaultData(),
+            ...(monthValue || {}),
+            stocks: Array.isArray(monthValue?.stocks)
+              ? monthValue.stocks
+              : createDefaultData().stocks,
+            properties: Array.isArray(monthValue?.properties)
+              ? monthValue.properties
+              : createDefaultData().properties,
+            deposits: Array.isArray(monthValue?.deposits)
+              ? monthValue.deposits
+              : createDefaultData().deposits,
+            otherAssets: Array.isArray(monthValue?.otherAssets)
+              ? monthValue.otherAssets
+              : createDefaultData().otherAssets,
+            personalLoans: Array.isArray(monthValue?.personalLoans)
+              ? monthValue.personalLoans
+              : createDefaultData().personalLoans,
+          },
+        ])
+      );
+
+      return {
+        selectedMonth: parsed.selectedMonth || DEFAULT_MONTH,
+        monthDataMap: normalizedMap,
+      };
+    } catch {
+      return fallback;
+    }
+  };
+
+  const initialState = loadInitialState();
+  const [selectedMonth, setSelectedMonth] = useState(initialState.selectedMonth);
+  const [monthDataMap, setMonthDataMap] = useState(initialState.monthDataMap);
+
+  const currentData = monthDataMap[selectedMonth] || createDefaultData();
+  const otherAssets = currentData.otherAssets || [];
+  const deposits = currentData.deposits || [];
+  const stocks = currentData.stocks || [];
+  const salary = currentData.salary || 0;
+  const spouseSalary = currentData.spouseSalary || 0;
+  const personalLoans = currentData.personalLoans || [];
+  const dividendIncome = currentData.dividendIncome || 0;
+  const livingCost = currentData.livingCost || 0;
+  const otherCost = currentData.otherCost || 0;
+  const properties = currentData.properties || [];
+
+  const updateCurrentData = (updater) => {
+    setMonthDataMap((prev) => {
+      const base = {
+        ...createDefaultData(),
+        ...(prev[selectedMonth] || {}),
+        stocks: Array.isArray(prev[selectedMonth]?.stocks)
+          ? prev[selectedMonth].stocks
+          : createDefaultData().stocks,
+        properties: Array.isArray(prev[selectedMonth]?.properties)
+          ? prev[selectedMonth].properties
+          : createDefaultData().properties,
+        deposits: Array.isArray(prev[selectedMonth]?.deposits)
+          ? prev[selectedMonth].deposits
+          : createDefaultData().deposits,
+        otherAssets: Array.isArray(prev[selectedMonth]?.otherAssets)
+          ? prev[selectedMonth].otherAssets
+          : createDefaultData().otherAssets,
+        personalLoans: Array.isArray(prev[selectedMonth]?.personalLoans)
+          ? prev[selectedMonth].personalLoans
+          : createDefaultData().personalLoans,
+      };
+
+      return {
+        ...prev,
+        [selectedMonth]: updater(base),
+      };
+    });
+  };
+
+  const ensureMonthData = (month) => {
+    setMonthDataMap((prev) => {
+      if (prev[month]) return prev;
+      return {
+        ...prev,
+        [month]: createDefaultData(),
+      };
+    });
+  };
+
+  const getPreviousMonthKey = (monthKey) => {
+    const [year, month] = monthKey.split("-").map(Number);
+    const date = new Date(year, month - 2, 1);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  };
+
+  const handleMonthChange = (month) => {
+    if (!month) return;
+    ensureMonthData(month);
+    setSelectedMonth(month);
+  };
+
+  const copyPreviousMonth = () => {
+    const previousMonth = getPreviousMonthKey(selectedMonth);
+    const previousData = monthDataMap[previousMonth];
+    if (!previousData) return;
+
+    setMonthDataMap((prev) => ({
+      ...prev,
+      [selectedMonth]: JSON.parse(JSON.stringify(previousData)),
+    }));
+  };
+
+  const totalPersonalLoanBalance = useMemo(
+    () => personalLoans.reduce((sum, loan) => sum + loan.balance, 0),
+    [personalLoans]
+  );
+
+  const totalPersonalLoanInterest = useMemo(
+    () => personalLoans.reduce((sum, loan) => sum + loan.monthlyInterest, 0),
+    [personalLoans]
+  );
+
+  const totalOtherAssetValue = useMemo(
+    () => otherAssets.reduce((sum, asset) => sum + asset.totalAmount, 0),
+    [otherAssets]
+  );
+
+  const totalDepositValue = useMemo(
+    () => deposits.reduce((sum, deposit) => sum + deposit.totalAmount, 0),
+    [deposits]
+  );
+
+  const totalDepositInterest = useMemo(
+    () => deposits.reduce((sum, deposit) => sum + deposit.interestAmount, 0),
+    [deposits]
+  );
+
+  const totalStockValue = useMemo(
+    () => stocks.reduce((sum, stock) => sum + stock.quantity * stock.currentPrice, 0),
+    [stocks]
+  );
+
+  const totalStockPurchaseValue = useMemo(
+    () => stocks.reduce((sum, stock) => sum + stock.quantity * stock.avgPrice, 0),
+    [stocks]
+  );
+
+  const totalMonthlyStockDividend = useMemo(
+    () => stocks.reduce((sum, stock) => sum + stock.monthlyDividend, 0),
+    [stocks]
+  );
+
+  const totalStockGain = useMemo(
+    () => totalStockValue - totalStockPurchaseValue,
+    [totalStockValue, totalStockPurchaseValue]
+  );
+
+  const totalRentalIncome = useMemo(
+    () => properties.reduce((sum, p) => sum + p.monthlyRent, 0),
+    [properties]
+  );
+
+  const totalLoanInterest = useMemo(
+    () => properties.reduce((sum, p) => sum + p.monthlyInterest, 0),
+    [properties]
+  );
+
+  const totalDebtInterest = useMemo(
+    () => totalLoanInterest + totalPersonalLoanInterest,
+    [totalLoanInterest, totalPersonalLoanInterest]
+  );
+
+  const totalMaintenance = useMemo(
+    () => properties.reduce((sum, p) => sum + p.maintenanceCost, 0),
+    [properties]
+  );
+
+  const totalPropertyAssetValue = useMemo(
+    () => properties.reduce((sum, p) => sum + (p.currentPrice || 0), 0),
+    [properties]
+  );
+
+  const totalPropertyDepositLiability = useMemo(
+    () => properties.reduce((sum, p) => sum + (p.deposit || 0), 0),
+    [properties]
+  );
+
+  const totalLiabilityValue = useMemo(
+    () =>
+      properties.reduce((sum, p) => sum + p.loanBalance, 0) +
+      totalPersonalLoanBalance +
+      totalPropertyDepositLiability,
+    [properties, totalPersonalLoanBalance, totalPropertyDepositLiability]
+  );
+
+  const totalAssetValue = useMemo(
+    () => totalDepositValue + totalStockValue + totalOtherAssetValue + totalPropertyAssetValue,
+    [totalDepositValue, totalStockValue, totalOtherAssetValue, totalPropertyAssetValue]
+  );
+
+  const netWorthValue = useMemo(
+    () => totalAssetValue - totalLiabilityValue,
+    [totalAssetValue, totalLiabilityValue]
+  );
+
+  const totalIncome = useMemo(
+    () => salary + spouseSalary + dividendIncome + totalRentalIncome + totalMonthlyStockDividend + totalDepositInterest,
+    [salary, dividendIncome, totalRentalIncome, totalMonthlyStockDividend, totalDepositInterest]
+  );
+
+  const totalExpense = useMemo(
+    () => livingCost + otherCost + totalDebtInterest + totalMaintenance,
+    [livingCost, otherCost, totalDebtInterest, totalMaintenance]
+  );
+
+  const netCashflow = useMemo(() => totalIncome - totalExpense, [totalIncome, totalExpense]);
+
+  const updatePersonalLoan = (id, field, value) => {
+    updateCurrentData((prev) => ({
+      ...prev,
+      personalLoans: prev.personalLoans.map((loan) =>
+        loan.id === id ? { ...loan, [field]: value } : loan
+      ),
+    }));
+  };
+
+  const addPersonalLoan = () => {
+    const newLoan = {
+      id: Date.now(),
+      name: `신용대출 ${personalLoans.length + 1}`,
+      balance: 0,
+      monthlyInterest: 0,
+    };
+
+    updateCurrentData((prev) => ({
+      ...prev,
+      personalLoans: [...(Array.isArray(prev.personalLoans) ? prev.personalLoans : []), newLoan],
+    }));
+  };
+
+  const removePersonalLoan = (id) => {
+    updateCurrentData((prev) => ({
+      ...prev,
+      personalLoans:
+        prev.personalLoans.length <= 1
+          ? prev.personalLoans
+          : prev.personalLoans.filter((loan) => loan.id !== id),
+    }));
+  };
+
+  const updateOtherAsset = (id, field, value) => {
+    updateCurrentData((prev) => ({
+      ...prev,
+      otherAssets: prev.otherAssets.map((asset) =>
+        asset.id === id ? { ...asset, [field]: value } : asset
+      ),
+    }));
+  };
+
+  const addOtherAsset = () => {
+    const newOtherAsset = {
+      id: Date.now(),
+      name: `기타 자산 ${otherAssets.length + 1}`,
+      totalAmount: 0,
+    };
+
+    updateCurrentData((prev) => ({
+      ...prev,
+      otherAssets: [...(Array.isArray(prev.otherAssets) ? prev.otherAssets : []), newOtherAsset],
+    }));
+  };
+
+  const removeOtherAsset = (id) => {
+    updateCurrentData((prev) => ({
+      ...prev,
+      otherAssets:
+        prev.otherAssets.length <= 1
+          ? prev.otherAssets
+          : prev.otherAssets.filter((asset) => asset.id !== id),
+    }));
+  };
+
+  const updateDeposit = (id, field, value) => {
+    updateCurrentData((prev) => ({
+      ...prev,
+      deposits: prev.deposits.map((deposit) =>
+        deposit.id === id ? { ...deposit, [field]: value } : deposit
+      ),
+    }));
+  };
+
+  const addDeposit = () => {
+    const newDeposit = {
+      id: Date.now(),
+      name: `예금 ${deposits.length + 1}`,
+      principal: 0,
+      interestRate: 0,
+      interestAmount: 0,
+      totalAmount: 0,
+    };
+
+    updateCurrentData((prev) => ({
+      ...prev,
+      deposits: [...(Array.isArray(prev.deposits) ? prev.deposits : []), newDeposit],
+    }));
+  };
+
+  const removeDeposit = (id) => {
+    updateCurrentData((prev) => ({
+      ...prev,
+      deposits:
+        prev.deposits.length <= 1
+          ? prev.deposits
+          : prev.deposits.filter((deposit) => deposit.id !== id),
+    }));
+  };
+
+  const updateProperty = (id, field, value) => {
+    updateCurrentData((prev) => ({
+      ...prev,
+      properties: prev.properties.map((property) =>
+        property.id === id ? { ...property, [field]: value } : property
+      ),
+    }));
+  };
+
+  const addProperty = () => {
+    const newProperty = {
+      id: Date.now(),
+      name: `새 부동산 ${properties.length + 1}`,
+      type: "보유",
+      purchasePrice: 0,
+      currentPrice: 0,
+      deposit: 0,
+      monthlyRent: 0,
+      loanBalance: 0,
+      monthlyInterest: 0,
+      maintenanceCost: 0,
+    };
+
+    updateCurrentData((prev) => ({
+      ...prev,
+      properties: [...prev.properties, newProperty],
+    }));
+  };
+
+  const removeProperty = (id) => {
+    updateCurrentData((prev) => ({
+      ...prev,
+      properties:
+        prev.properties.length <= 1
+          ? prev.properties
+          : prev.properties.filter((property) => property.id !== id),
+    }));
+  };
+
+  const updateStock = (id, field, value) => {
+    updateCurrentData((prev) => ({
+      ...prev,
+      stocks: prev.stocks.map((stock) =>
+        stock.id === id ? { ...stock, [field]: value } : stock
+      ),
+    }));
+  };
+
+  const addStock = () => {
+    const newStock = {
+      id: Date.now(),
+      name: `새 종목 ${stocks.length + 1}`,
+      quantity: 0,
+      avgPrice: 0,
+      currentPrice: 0,
+      monthlyDividend: 0,
+    };
+
+    updateCurrentData((prev) => ({
+      ...prev,
+      stocks: [...prev.stocks, newStock],
+    }));
+  };
+
+  const removeStock = (id) => {
+    updateCurrentData((prev) => ({
+      ...prev,
+      stocks:
+        prev.stocks.length <= 1 ? prev.stocks : prev.stocks.filter((stock) => stock.id !== id),
+    }));
+  };
+
+
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        selectedMonth,
+        monthDataMap,
+      })
+    );
+  }, [selectedMonth, monthDataMap]);
+
+  const resetAllData = () => {
+    setMonthDataMap((prev) => ({
+      ...prev,
+      [selectedMonth]: createDefaultData(),
+    }));
+  };
+
+  const NumberField = ({ label, value, onChange, placeholder }) => (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <Input
+        type="number"
+        value={value || ""}
+        placeholder={placeholder}
+        onChange={(e) => onChange(Number(e.target.value) || 0)}
+      />
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+      <div className="mx-auto max-w-7xl space-y-6">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-3xl font-bold tracking-tight">차장님의 인생 대시보드</h1>
+            <p className="text-slate-600">예금 자산과 월별 관리가 포함된 버전입니다.</p>
+          </div>
+          <Button variant="outline" className="rounded-xl" onClick={resetAllData}>
+            이번 달 초기화
+          </Button>
+        </div>
+
+        <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+          <CardHeader>
+            <CardTitle>월별 관리</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 md:grid-cols-3">
+            <div className="space-y-2">
+              <Label>기준 월</Label>
+              <Input type="month" value={selectedMonth} onChange={(e) => handleMonthChange(e.target.value)} />
+            </div>
+            <div className="rounded-2xl border bg-white p-4">
+              <div className="text-sm text-slate-500">전월 기준</div>
+              <div className="mt-2 text-lg font-bold">{getPreviousMonthKey(selectedMonth)}</div>
+            </div>
+            <div className="flex items-end">
+              <Button onClick={copyPreviousMonth} className="w-full rounded-xl">
+                전월 데이터 복사
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex gap-4 overflow-x-auto pb-2">
+          <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Wallet className="h-4 w-4" /> 월 총수입
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{totalIncome.toLocaleString()} 원</div>
+              <div className="mt-2 text-sm text-slate-500">급여 + 배당 + 임대수입 + 주식 배당 + 예금 이자</div>
+            </CardContent>
+          </Card>
+
+          <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <TrendingDown className="h-4 w-4" /> 월 총지출
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{totalExpense.toLocaleString()} 원</div>
+              <div className="mt-2 text-sm text-slate-500">생활비 + 기타 + 이자 + 유지비</div>
+            </CardContent>
+          </Card>
+
+          <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <TrendingUp className="h-4 w-4" /> 월 순현금흐름
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className={`text-3xl font-bold ${netCashflow >= 0 ? "text-slate-900" : "text-red-600"}`}>
+                {netCashflow.toLocaleString()} 원
+              </div>
+              <div className="mt-2 text-sm text-slate-500">선택한 월 기준 자동 저장됨</div>
+            </CardContent>
+          </Card>
+
+          <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Building2 className="h-4 w-4" /> 부동산 현황
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{properties.length}건</div>
+              <div className="mt-2 text-sm text-slate-500">전세/월세/분양권 통합 관리</div>
+            </CardContent>
+          </Card>
+
+          <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Landmark className="h-4 w-4" /> 주식 자산
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{totalStockValue.toLocaleString()} 원</div>
+              <div className="mt-2 text-sm text-slate-500">보유 종목 {stocks.length}개</div>
+            </CardContent>
+          </Card>
+
+          <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <PiggyBank className="h-4 w-4" /> 예금 자산
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{totalDepositValue.toLocaleString()} 원</div>
+              <div className="mt-2 text-sm text-slate-500">보유 예금 {deposits.length}개</div>
+            </CardContent>
+          </Card>
+
+          <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Package className="h-4 w-4" /> 기타 자산
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{totalOtherAssetValue.toLocaleString()} 원</div>
+              <div className="mt-2 text-sm text-slate-500">보유 자산 {otherAssets.length}개</div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Tabs defaultValue="cashflow" className="space-y-4">
+          <TabsList className="grid w-full grid-cols-4 rounded-2xl">
+            <TabsTrigger value="cashflow">입력시트</TabsTrigger>
+            <TabsTrigger value="cashflowSheet">현금흐름시트</TabsTrigger>
+            <TabsTrigger value="health">재무상태표</TabsTrigger>
+            <TabsTrigger value="family">손익계산서</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="cashflow" className="space-y-4">
+            <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+              <CardHeader>
+                <CardTitle>기본 월 현금흐름 입력</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+                <NumberField
+                  label="본인 근로소득"
+                  value={salary}
+                  onChange={(value) => updateCurrentData((prev) => ({ ...prev, salary: value }))}
+                  placeholder="예: 5000000"
+                />
+                <NumberField
+                  label="배우자 근로소득"
+                  value={spouseSalary}
+                  onChange={(value) => updateCurrentData((prev) => ({ ...prev, spouseSalary: value }))}
+                  placeholder="예: 3000000"
+                />
+                <NumberField
+                  label="월 배당/기타 투자수입"
+                  value={dividendIncome}
+                  onChange={(value) => updateCurrentData((prev) => ({ ...prev, dividendIncome: value }))}
+                  placeholder="예: 300000"
+                />
+                <NumberField
+                  label="월 생활비"
+                  value={livingCost}
+                  onChange={(value) => updateCurrentData((prev) => ({ ...prev, livingCost: value }))}
+                  placeholder="예: 2500000"
+                />
+                <NumberField
+                  label="월 기타지출"
+                  value={otherCost}
+                  onChange={(value) => updateCurrentData((prev) => ({ ...prev, otherCost: value }))}
+                  placeholder="예: 400000"
+                />
+              </CardContent>
+            </Card>
+
+            <div className="grid gap-4 md:grid-cols-5">
+              <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base">임대수입 합계</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{totalRentalIncome.toLocaleString()} 원</div>
+                </CardContent>
+              </Card>
+              <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base">대출이자 합계</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{totalDebtInterest.toLocaleString()} 원</div>
+                </CardContent>
+              </Card>
+              <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base">유지비 합계</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{totalMaintenance.toLocaleString()} 원</div>
+                </CardContent>
+              </Card>
+              <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base">월 주식배당 합계</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{totalMonthlyStockDividend.toLocaleString()} 원</div>
+                </CardContent>
+              </Card>
+              <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base">월 예금이자 합계</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{totalDepositInterest.toLocaleString()} 원</div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>예금 자산 관리</CardTitle>
+                <Button onClick={addDeposit} className="rounded-xl">
+                  <Plus className="mr-1 h-4 w-4" /> 예금 추가
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">예금 총액</div>
+                    <div className="mt-2 text-2xl font-bold">{totalDepositValue.toLocaleString()} 원</div>
+                  </div>
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">이자금액 합계</div>
+                    <div className="mt-2 text-2xl font-bold">{totalDepositInterest.toLocaleString()} 원</div>
+                  </div>
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">보유 예금 수</div>
+                    <div className="mt-2 text-2xl font-bold">{deposits.length}개</div>
+                  </div>
+                </div>
+
+                <div className="grid gap-4">
+                  {deposits.map((deposit) => (
+                    <Card key={deposit.id} className="rounded-2xl border shadow-none">
+                      <CardHeader className="flex flex-row items-start justify-between space-y-0 gap-4">
+                        <div>
+                          <CardTitle className="text-lg">{deposit.name}</CardTitle>
+                          <div className="mt-2 text-sm text-slate-500">보유 예금 자산</div>
+                        </div>
+                        <div className="flex items-start gap-2">
+                          <div className="text-right text-lg font-bold text-slate-900">
+                            {deposit.totalAmount.toLocaleString()} 원
+                            <div className="text-xs font-normal text-slate-500">총액</div>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="rounded-xl"
+                            onClick={() => removeDeposit(deposit.id)}
+                            disabled={deposits.length <= 1}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+                        <div className="space-y-2">
+                          <Label>예금명</Label>
+                          <Input
+                            value={deposit.name}
+                            onChange={(e) => updateDeposit(deposit.id, "name", e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>원금</Label>
+                          <Input
+                            type="number"
+                            value={deposit.principal || ""}
+                            onChange={(e) => updateDeposit(deposit.id, "principal", Number(e.target.value) || 0)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>이자율(%)</Label>
+                          <Input
+                            type="number"
+                            value={deposit.interestRate || ""}
+                            onChange={(e) => updateDeposit(deposit.id, "interestRate", Number(e.target.value) || 0)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>이자금액</Label>
+                          <Input
+                            type="number"
+                            value={deposit.interestAmount || ""}
+                            onChange={(e) => updateDeposit(deposit.id, "interestAmount", Number(e.target.value) || 0)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>총액</Label>
+                          <Input
+                            type="number"
+                            value={deposit.totalAmount || ""}
+                            onChange={(e) => updateDeposit(deposit.id, "totalAmount", Number(e.target.value) || 0)}
+                          />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>신용대출 관리</CardTitle>
+                <Button onClick={addPersonalLoan} className="rounded-xl">
+                  <Plus className="mr-1 h-4 w-4" /> 신용대출 추가
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">대출잔액 합계</div>
+                    <div className="mt-2 text-2xl font-bold">{totalPersonalLoanBalance.toLocaleString()} 원</div>
+                  </div>
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">월 이자 합계</div>
+                    <div className="mt-2 text-2xl font-bold">{totalPersonalLoanInterest.toLocaleString()} 원</div>
+                  </div>
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">대출 건수</div>
+                    <div className="mt-2 text-2xl font-bold">{personalLoans.length}건</div>
+                  </div>
+                </div>
+
+                <div className="grid gap-4">
+                  {personalLoans.map((loan) => (
+                    <Card key={loan.id} className="rounded-2xl border shadow-none">
+                      <CardHeader className="flex flex-row items-start justify-between space-y-0 gap-4">
+                        <div>
+                          <CardTitle className="text-lg">{loan.name}</CardTitle>
+                          <div className="mt-2 text-sm text-slate-500">보유 신용대출</div>
+                        </div>
+                        <div className="flex items-start gap-2">
+                          <div className="text-right text-lg font-bold text-red-600">
+                            {loan.balance.toLocaleString()} 원
+                            <div className="text-xs font-normal text-slate-500">대출잔액</div>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="rounded-xl"
+                            onClick={() => removePersonalLoan(loan.id)}
+                            disabled={personalLoans.length <= 1}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="grid gap-4 md:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label>대출명</Label>
+                          <Input value={loan.name} onChange={(e) => updatePersonalLoan(loan.id, "name", e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>대출잔액</Label>
+                          <Input type="number" value={loan.balance || ""} onChange={(e) => updatePersonalLoan(loan.id, "balance", Number(e.target.value) || 0)} />
+                        </div>
+                        <div className="space-y-2 md:col-span-2">
+                          <Label>월 이자</Label>
+                          <Input type="number" value={loan.monthlyInterest || ""} onChange={(e) => updatePersonalLoan(loan.id, "monthlyInterest", Number(e.target.value) || 0)} />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>기타 자산 관리</CardTitle>
+                <Button onClick={addOtherAsset} className="rounded-xl">
+                  <Plus className="mr-1 h-4 w-4" /> 기타 자산 추가
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">기타 자산 총액</div>
+                    <div className="mt-2 text-2xl font-bold">{totalOtherAssetValue.toLocaleString()} 원</div>
+                  </div>
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">보유 자산 수</div>
+                    <div className="mt-2 text-2xl font-bold">{otherAssets.length}개</div>
+                  </div>
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">관리 항목</div>
+                    <div className="mt-2 text-2xl font-bold">자산명 / 총액</div>
+                  </div>
+                </div>
+
+                <div className="grid gap-4">
+                  {otherAssets.map((asset) => (
+                    <Card key={asset.id} className="rounded-2xl border shadow-none">
+                      <CardHeader className="flex flex-row items-start justify-between space-y-0 gap-4">
+                        <div>
+                          <CardTitle className="text-lg">{asset.name}</CardTitle>
+                          <div className="mt-2 text-sm text-slate-500">보유 기타 자산</div>
+                        </div>
+                        <div className="flex items-start gap-2">
+                          <div className="text-right text-lg font-bold text-slate-900">
+                            {asset.totalAmount.toLocaleString()} 원
+                            <div className="text-xs font-normal text-slate-500">총액</div>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="rounded-xl"
+                            onClick={() => removeOtherAsset(asset.id)}
+                            disabled={otherAssets.length <= 1}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="grid gap-4 md:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label>자산명</Label>
+                          <Input
+                            value={asset.name}
+                            onChange={(e) => updateOtherAsset(asset.id, "name", e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>총액</Label>
+                          <Input
+                            type="number"
+                            value={asset.totalAmount || ""}
+                            onChange={(e) => updateOtherAsset(asset.id, "totalAmount", Number(e.target.value) || 0)}
+                          />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="min-w-[220px] flex-shrink-0 rounded-2xl shadow-sm">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>주식 자산 관리</CardTitle>
+                <Button onClick={addStock} className="rounded-xl">
+                  <Plus className="mr-1 h-4 w-4" /> 종목 추가
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">현재 평가금액</div>
+                    <div className="mt-2 text-2xl font-bold">{totalStockValue.toLocaleString()} 원</div>
+                  </div>
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">매입금액 합계</div>
+                    <div className="mt-2 text-2xl font-bold">{totalStockPurchaseValue.toLocaleString()} 원</div>
+                  </div>
+                  <div className="rounded-2xl border bg-white p-4">
+                    <div className="text-sm text-slate-500">평가손익</div>
+                    <div className={`mt-2 text-2xl font-bold ${totalStockGain >= 0 ? "text-slate-900" : "text-red-600"}`}>
+                      {totalStockGain.toLocaleString()} 원
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-4">
+                  {stocks.map((stock) => {
+                    const marketValue = stock.quantity * stock.currentPrice;
+                    const purchaseValue = stock.quantity * stock.avgPrice;
+                    const stockGain = marketValue - purchaseValue;
+
+                    return (
+                      <Card key={stock.id} className="rounded-2xl border shadow-none">
+                        <CardHeader className="flex flex-row items-start justify-between space-y-0 gap-4">
+                          <div>
+                            <CardTitle className="text-lg">{stock.name}</CardTitle>
+                            <div className="mt-2 text-sm text-slate-500">보유 주식 자산</div>
+                          </div>
+                          <div className="flex items-start gap-2">
+                            <div className={`text-right text-lg font-bold ${stockGain >= 0 ? "text-slate-900" : "text-red-600"}`}>
+                              {stockGain.toLocaleString()} 원
+                              <div className="text-xs font-normal text-slate-500">평가손익</div>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="rounded-xl"
+                              onClick={() => removeStock(stock.id)}
+                              disabled={stocks.length <= 1}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </CardHeader>
+                        <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+                          <div className="space-y-2">
+                            <Label>종목명</Label>
+                            <Input
+                              value={stock.name}
+                              onChange={(e) => updateStock(stock.id, "name", e.target.value)}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>보유수량</Label>
+                            <Input
+                              type="number"
+                              value={stock.quantity || ""}
+                              onChange={(e) => updateStock(stock.id, "quantity", Number(e.target.value) || 0)}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>평균매입가</Label>
+                            <Input
+                              type="number"
+                              value={stock.avgPrice || ""}
+                              onChange={(e) => updateStock(stock.id, "avgPrice", Number(e.target.value) || 0)}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>현재가</Label>
+                            <Input
+                              type="number"
+                              value={stock.currentPrice || ""}
+                              onChange={(e) => updateStock(stock.id, "currentPrice", Number(e.target.value) || 0)}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>월 배당금</Label>
+                            <Input
+                              type="number"
+                              value={stock.monthlyDividend || ""}
+                              onChange={(e) => updateStock(stock.id, "monthlyDividend", Number(e.target.value) || 0)}
+                            />
+                          </div>
+                          <div className="lg:col-span-5 grid gap-3 md:grid-cols-3">
+                            <div className="rounded-xl bg-slate-50 p-3 text-sm">
+                              <div className="text-slate-500">매입금액</div>
+                              <div className="mt-1 font-semibold">{purchaseValue.toLocaleString()} 원</div>
+                            </div>
+                            <div className="rounded-xl bg-slate-50 p-3 text-sm">
+                              <div className="text-slate-500">평가금액</div>
+                              <div className="mt-1 font-semibold">{marketValue.toLocaleString()} 원</div>
+                            </div>
+                            <div className="rounded-xl bg-slate-50 p-3 text-sm">
+                              <div className="text-slate-500">월 현금유입</div>
+                              <div className="mt-1 font-semibold">{stock.monthlyDividend.toLocaleString()} 원</div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold">부동산 자산 관리</h3>
+              <Button onClick={addProperty} className="rounded-xl">
+                <Plus className="mr-1 h-4 w-4" /> 부동산 추가
+              </Button>
+            </div>
+
+            <div className="grid gap-4">
+              {properties.map((property) => {
+                const propertyNet = property.monthlyRent - property.monthlyInterest - property.maintenanceCost;
+                return (
+                  <Card key={property.id} className="rounded-2xl shadow-sm">
+                    <CardHeader className="flex flex-row items-start justify-between space-y-0 gap-4">
+                      <div>
+                        <CardTitle className="text-lg">{property.name}</CardTitle>
+                        <div className="mt-2">
+                          <Badge variant="secondary" className="rounded-xl px-3 py-1">
+                            {property.type}
+                          </Badge>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <div className={`text-right text-lg font-bold ${propertyNet >= 0 ? "text-slate-900" : "text-red-600"}`}>
+                          {propertyNet.toLocaleString()} 원
+                          <div className="text-xs font-normal text-slate-500">월 순유입</div>
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="rounded-xl"
+                          onClick={() => removeProperty(property.id)}
+                          disabled={properties.length <= 1}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-8">
+                      <div className="space-y-2">
+                        <Label>유형</Label>
+                        <Input
+                          value={property.type}
+                          onChange={(e) => updateProperty(property.id, "type", e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>매입가</Label>
+                        <Input
+                          type="number"
+                          value={property.purchasePrice || ""}
+                          onChange={(e) => updateProperty(property.id, "purchasePrice", Number(e.target.value) || 0)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>현재가</Label>
+                        <Input
+                          type="number"
+                          value={property.currentPrice || ""}
+                          onChange={(e) => updateProperty(property.id, "currentPrice", Number(e.target.value) || 0)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>보증금</Label>
+                        <Input
+                          type="number"
+                          value={property.deposit || ""}
+                          onChange={(e) => updateProperty(property.id, "deposit", Number(e.target.value) || 0)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>월 임대수입</Label>
+                        <Input
+                          type="number"
+                          value={property.monthlyRent || ""}
+                          onChange={(e) => updateProperty(property.id, "monthlyRent", Number(e.target.value) || 0)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>대출잔액</Label>
+                        <Input
+                          type="number"
+                          value={property.loanBalance || ""}
+                          onChange={(e) => updateProperty(property.id, "loanBalance", Number(e.target.value) || 0)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>월 대출이자</Label>
+                        <Input
+                          type="number"
+                          value={property.monthlyInterest || ""}
+                          onChange={(e) => updateProperty(property.id, "monthlyInterest", Number(e.target.value) || 0)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>월 유지비</Label>
+                        <Input
+                          type="number"
+                          value={property.maintenanceCost || ""}
+                          onChange={(e) => updateProperty(property.id, "maintenanceCost", Number(e.target.value) || 0)}
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="cashflowSheet">
+  <Card className="rounded-2xl shadow-sm">
+    <CardHeader>
+      <CardTitle className="text-lg">월별 현금흐름시트</CardTitle>
+    </CardHeader>
+    <CardContent className="space-y-6">
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card className="rounded-2xl border shadow-none">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">총 유입</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-600">{totalIncome.toLocaleString()} 원</div>
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl border shadow-none">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">총 유출</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-red-600">{totalExpense.toLocaleString()} 원</div>
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl border shadow-none">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">순 현금흐름</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className={`text-2xl font-bold ${netCashflow >= 0 ? "text-slate-900" : "text-red-600"}`}>
+              {netCashflow.toLocaleString()} 원
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-6">
+        <div className="border rounded-xl p-4 bg-white">
+          <div className="font-bold mb-3 text-blue-600">현금 유입</div>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between"><span>본인 근로소득</span><span>{salary.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>배우자 근로소득</span><span>{spouseSalary.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>배당/기타 투자수입</span><span>{dividendIncome.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>주식 배당</span><span>{totalMonthlyStockDividend.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>예금 이자</span><span>{totalDepositInterest.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>임대수입</span><span>{totalRentalIncome.toLocaleString()} 원</span></div>
+          </div>
+          <div className="mt-4 pt-2 border-t flex justify-between font-bold">
+            <span>유입 합계</span>
+            <span>{totalIncome.toLocaleString()} 원</span>
+          </div>
+        </div>
+
+        <div className="border rounded-xl p-4 bg-white">
+          <div className="font-bold mb-3 text-red-600">현금 유출</div>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between"><span>생활비</span><span>{livingCost.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>기타지출</span><span>{otherCost.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>부동산 대출이자</span><span>{totalLoanInterest.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>신용대출 이자</span><span>{totalPersonalLoanInterest.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>유지비</span><span>{totalMaintenance.toLocaleString()} 원</span></div>
+          </div>
+          <div className="mt-4 pt-2 border-t flex justify-between font-bold">
+            <span>유출 합계</span>
+            <span>{totalExpense.toLocaleString()} 원</span>
+          </div>
+        </div>
+      </div>
+    </CardContent>
+  </Card>
+</TabsContent>
+
+          <TabsContent value="health">
+  <Card className="rounded-2xl shadow-sm">
+    <CardHeader>
+      <CardTitle className="text-lg">개인 재무상태표</CardTitle>
+    </CardHeader>
+    <CardContent className="space-y-6">
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card className="rounded-2xl border shadow-none">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">예금 자산 합계</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalDepositValue.toLocaleString()} 원</div>
+            <div className="mt-1 text-sm text-slate-500">입력시트의 예금 총액 자동 반영</div>
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl border shadow-none">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">주식 자산 합계</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalStockValue.toLocaleString()} 원</div>
+            <div className="mt-1 text-sm text-slate-500">입력시트의 평가금액 자동 반영</div>
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl border shadow-none">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">기타 자산 합계</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalOtherAssetValue.toLocaleString()} 원</div>
+            <div className="mt-1 text-sm text-slate-500">입력시트의 총액 자동 반영</div>
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl border shadow-none">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">부동산 자산 합계</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalPropertyAssetValue.toLocaleString()} 원</div>
+            <div className="mt-1 text-sm text-slate-500">입력시트의 현재가 자동 반영</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-6">
+        <div className="border rounded-xl p-4 bg-white">
+          <div className="font-bold mb-3 text-blue-600">자산</div>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between"><span>예금</span><span>{totalDepositValue.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>주식</span><span>{totalStockValue.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>기타 자산</span><span>{totalOtherAssetValue.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>부동산</span><span>{totalPropertyAssetValue.toLocaleString()} 원</span></div>
+          </div>
+          <div className="mt-4 pt-2 border-t flex justify-between font-bold">
+            <span>자산 합계</span>
+            <span>{totalAssetValue.toLocaleString()} 원</span>
+          </div>
+        </div>
+
+        <div className="border rounded-xl p-4 bg-white">
+          <div className="font-bold mb-3 text-orange-600">부채</div>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between"><span>부동산 대출</span><span>{properties.reduce((sum, p) => sum + p.loanBalance, 0).toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>임차보증금</span><span>{totalPropertyDepositLiability.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>신용대출</span><span>{totalPersonalLoanBalance.toLocaleString()} 원</span></div>
+          </div>
+          <div className="mt-4 pt-2 border-t flex justify-between font-bold">
+            <span>부채 합계</span>
+            <span>{totalLiabilityValue.toLocaleString()} 원</span>
+          </div>
+        </div>
+
+        <div className="md:col-span-2 border rounded-xl p-4 bg-slate-50">
+          <div className="flex justify-between text-lg font-bold">
+            <span>순자산 (자산 - 부채)</span>
+            <span>{netWorthValue.toLocaleString()} 원</span>
+          </div>
+        </div>
+      </div>
+    </CardContent>
+  </Card>
+</TabsContent>
+
+          <TabsContent value="family">
+  <Card className="rounded-2xl shadow-sm">
+    <CardHeader>
+      <CardTitle className="text-lg">월별 손익계산서</CardTitle>
+    </CardHeader>
+    <CardContent className="space-y-6">
+
+      {/* 소득 */}
+      <div className="border rounded-xl p-4 bg-white">
+        <div className="font-bold mb-3 text-green-600">소득</div>
+        <div className="space-y-2 text-sm">
+          <div className="flex justify-between"><span>근로소득</span><span>{(salary + spouseSalary).toLocaleString()} 원</span></div>
+          <div className="flex justify-between"><span>투자소득</span><span>{(dividendIncome + totalMonthlyStockDividend + totalDepositInterest).toLocaleString()} 원</span></div>
+          <div className="flex justify-between"><span>임대소득</span><span>{totalRentalIncome.toLocaleString()} 원</span></div>
+        </div>
+        <div className="mt-4 pt-2 border-t flex justify-between font-bold">
+          <span>총수입</span>
+          <span>{totalIncome.toLocaleString()} 원</span>
+        </div>
+      </div>
+
+      {/* 지출 구분 */}
+      <div className="grid md:grid-cols-2 gap-6">
+
+        {/* 고정지출 */}
+        <div className="border rounded-xl p-4 bg-white">
+          <div className="font-bold mb-3 text-red-600">고정지출</div>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between"><span>대출이자</span><span>{totalDebtInterest.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>유지비</span><span>{totalMaintenance.toLocaleString()} 원</span></div>
+          </div>
+          <div className="mt-4 pt-2 border-t flex justify-between font-bold">
+            <span>합계</span>
+            <span>{(totalDebtInterest + totalMaintenance).toLocaleString()} 원</span>
+          </div>
+        </div>
+
+        {/* 변동지출 */}
+        <div className="border rounded-xl p-4 bg-white">
+          <div className="font-bold mb-3 text-orange-600">변동지출</div>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between"><span>생활비</span><span>{livingCost.toLocaleString()} 원</span></div>
+            <div className="flex justify-between"><span>기타지출</span><span>{otherCost.toLocaleString()} 원</span></div>
+          </div>
+          <div className="mt-4 pt-2 border-t flex justify-between font-bold">
+            <span>합계</span>
+            <span>{(livingCost + otherCost).toLocaleString()} 원</span>
+          </div>
+        </div>
+
+      </div>
+
+      {/* 비율 분석 */}
+      <div className="border rounded-xl p-4 bg-slate-50">
+        <div className="font-bold mb-3">지출 비율 분석</div>
+        <div className="space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span>고정지출 비중</span>
+            <span>{totalExpense > 0 ? Math.round(((totalDebtInterest + totalMaintenance) / totalExpense) * 100) : 0}%</span>
+          </div>
+          <div className="flex justify-between">
+            <span>변동지출 비중</span>
+            <span>{totalExpense > 0 ? Math.round(((livingCost + otherCost) / totalExpense) * 100) : 0}%</span>
+          </div>
+          <div className="flex justify-between">
+            <span>저축 가능 비율</span>
+            <span>{totalIncome > 0 ? Math.round((netCashflow / totalIncome) * 100) : 0}%</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 순이익 */}
+      <div className="border rounded-xl p-4 bg-white">
+        <div className="flex justify-between text-lg font-bold">
+          <span>순이익 (수입 - 지출)</span>
+          <span className={netCashflow >= 0 ? "text-blue-600" : "text-red-600"}>
+            {netCashflow.toLocaleString()} 원
+          </span>
+        </div>
+      </div>
+
+    </CardContent>
+  </Card>
+</TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}
